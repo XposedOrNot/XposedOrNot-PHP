@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace XposedOrNot\Endpoints;
 
 use XposedOrNot\Configuration;
+use XposedOrNot\Exceptions\NotFoundException;
 use XposedOrNot\HttpClient;
 use XposedOrNot\Models\BreachAnalyticsResponse;
 use XposedOrNot\Models\EmailBreachDetailedResponse;
@@ -71,12 +72,17 @@ class EmailEndpoint
     {
         $url = rtrim($this->config->baseUrl, '/') . '/v1/check-email/' . urlencode($email);
 
-        $data = $this->httpClient->get(
-            url: $url,
-            rateLimited: true,
-        );
+        try {
+            $data = $this->httpClient->get(
+                url: $url,
+                rateLimited: true,
+            );
 
-        return EmailBreachResponse::fromArray($data);
+            return EmailBreachResponse::fromArray($data);
+        } catch (NotFoundException) {
+            // 404 means email not found in any breaches — valid result
+            return EmailBreachResponse::fromArray([]);
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace XposedOrNot\Endpoints;
 
 use XposedOrNot\Configuration;
+use XposedOrNot\Exceptions\NotFoundException;
 use XposedOrNot\HttpClient;
 use XposedOrNot\Models\PasswordCheckResponse;
 use XposedOrNot\Utils\Helpers;
@@ -36,11 +37,16 @@ class PasswordEndpoint
 
         $rateLimited = !$this->config->hasApiKey();
 
-        $data = $this->httpClient->get(
-            url: $url,
-            rateLimited: $rateLimited,
-        );
+        try {
+            $data = $this->httpClient->get(
+                url: $url,
+                rateLimited: $rateLimited,
+            );
 
-        return PasswordCheckResponse::fromArray($data);
+            return PasswordCheckResponse::fromArray($data);
+        } catch (NotFoundException) {
+            // 404 means password hash prefix not found — password is not exposed
+            return PasswordCheckResponse::notFound($hashPrefix);
+        }
     }
 }

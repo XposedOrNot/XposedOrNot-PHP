@@ -26,6 +26,19 @@ class PasswordCheckResponse
      *
      * @param array<string, mixed> $data
      */
+    /**
+     * Create a not-found response (password is clean).
+     */
+    public static function notFound(string $hashPrefix): self
+    {
+        return new self(anon: $hashPrefix, char: '', count: 0);
+    }
+
+    /**
+     * Create from the raw API response array.
+     *
+     * @param array<string, mixed> $data
+     */
     public static function fromArray(array $data): self
     {
         $inner = $data['SearchPassAnon'] ?? $data;

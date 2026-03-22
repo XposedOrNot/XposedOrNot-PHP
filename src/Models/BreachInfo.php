@@ -14,7 +14,8 @@ class BreachInfo
         public readonly string $breachedDate,
         public readonly string $domain,
         public readonly string $industry,
-        public readonly string $exposedData,
+        /** @var string[]|string */
+        public readonly array|string $exposedData,
         public readonly int $exposedRecords,
         public readonly bool $verified,
     ) {
@@ -32,7 +33,7 @@ class BreachInfo
             breachedDate: (string) ($data['breachedDate'] ?? ''),
             domain: (string) ($data['domain'] ?? ''),
             industry: (string) ($data['industry'] ?? ''),
-            exposedData: (string) ($data['exposedData'] ?? ''),
+            exposedData: $data['exposedData'] ?? '',
             exposedRecords: (int) ($data['exposedRecords'] ?? 0),
             verified: (bool) ($data['verified'] ?? false),
         );
