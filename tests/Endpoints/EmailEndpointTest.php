@@ -82,6 +82,44 @@ class EmailEndpointTest extends TestCase
         $this->assertSame('adobe.com', $result->breaches[0]->domain);
     }
 
+    public function testCheckEmailIncludeDetails(): void
+    {
+        $mock = new MockHandler([
+            new Response(200, [], json_encode([
+                'breaches' => [['Adobe', 'LinkedIn', 'Dropbox']],
+                'email' => 'test@example.com',
+                'status' => 'success',
+            ])),
+        ]);
+
+        $client = $this->createClientWithMock($mock);
+        $result = $client->checkEmail('test@example.com', includeDetails: true);
+
+        $this->assertInstanceOf(EmailBreachResponse::class, $result);
+        $this->assertSame(['Adobe', 'LinkedIn', 'Dropbox'], $result->breaches);
+        $this->assertSame('test@example.com', $result->email);
+        $this->assertSame('success', $result->status);
+
+        $lastRequest = $mock->getLastRequest();
+        $this->assertNotNull($lastRequest);
+        $this->assertSame('include_details=true', $lastRequest->getUri()->getQuery());
+    }
+
+    public function testCheckEmailFlatBreachesList(): void
+    {
+        $mock = new MockHandler([
+            new Response(200, [], json_encode([
+                'breaches' => ['Adobe', 'LinkedIn'],
+            ])),
+        ]);
+
+        $client = $this->createClientWithMock($mock);
+        $result = $client->checkEmail('test@example.com');
+
+        $this->assertInstanceOf(EmailBreachResponse::class, $result);
+        $this->assertSame(['Adobe', 'LinkedIn'], $result->breaches);
+    }
+
     public function testCheckEmailValidatesEmail(): void
     {
         $mock = new MockHandler([]);
@@ -116,5 +154,70 @@ class EmailEndpointTest extends TestCase
         $this->assertSame(['risk' => 'high'], $result->breachMetrics->metrics);
         $this->assertSame(['total' => 2], $result->pastesSummary);
         $this->assertCount(1, $result->exposedPastes);
+    }
+
+    public function testBreachAnalyticsParsesSiteString(): void
+    {
+        $mock = new MockHandler([
+            new Response(200, [], json_encode([
+                'BreachesSummary' => ['site' => 'Adobe;LinkedIn;Dropbox'],
+                'ExposedBreaches' => [
+                    'breaches_details' => [
+                        ['breach' => 'Adobe', 'details' => 'test'],
+                    ],
+                ],
+                'PastesSummary' => ['cnt' => 2],
+            ])),
+        ]);
+
+        $client = $this->createClientWithMock($mock);
+        $result = $client->breachAnalytics('test@example.com');
+
+        $this->assertSame(['Adobe', 'LinkedIn', 'Dropbox'], $result->breachNames);
+        $this->assertSame(3, $result->breachesCount);
+        $this->assertSame(1, $result->exposuresCount);
+        $this->assertSame(2, $result->pastesCount);
+    }
+
+    public function testBreachAnalyticsNumericSiteFallback(): void
+    {
+        $mock = new MockHandler([
+            new Response(200, [], json_encode([
+                'BreachesSummary' => [
+                    'site' => 3,
+                    'exposures' => 5,
+                    'first_breach' => '2013-10-04',
+                ],
+            ])),
+        ]);
+
+        $client = $this->createClientWithMock($mock);
+        $result = $client->breachAnalytics('test@example.com');
+
+        $this->assertSame([], $result->breachNames);
+        $this->assertSame(3, $result->breachesCount);
+        $this->assertSame(5, $result->exposuresCount);
+        $this->assertSame('2013-10-04', $result->firstBreach);
+    }
+
+    public function testBreachAnalyticsWithToken(): void
+    {
+        $mock = new MockHandler([
+            new Response(200, [], json_encode([
+                'BreachesSummary' => ['site' => 'Adobe'],
+            ])),
+        ]);
+
+        $client = $this->createClientWithMock($mock);
+        $result = $client->breachAnalytics('test@example.com', token: 'sensitive-token');
+
+        $this->assertInstanceOf(BreachAnalyticsResponse::class, $result);
+
+        $lastRequest = $mock->getLastRequest();
+        $this->assertNotNull($lastRequest);
+        $this->assertSame(
+            'email=test%40example.com&token=sensitive-token',
+            $lastRequest->getUri()->getQuery(),
+        );
     }
 }

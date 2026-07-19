@@ -56,6 +56,47 @@ class HttpClient
         bool $rateLimited = true,
         array $extraHeaders = [],
     ): array {
+        return $this->request('GET', $url, $query, $rateLimited, $extraHeaders);
+    }
+
+    /**
+     * Perform a POST request with retry and rate limiting.
+     *
+     * @param string $url Full request URL.
+     * @param array<string, string> $query Query parameters.
+     * @param bool $rateLimited Whether client-side rate limiting applies.
+     * @param array<string, string> $extraHeaders Additional headers for this request.
+     * @return array<string, mixed> Decoded JSON response.
+     *
+     * @throws RateLimitException
+     * @throws NotFoundException
+     * @throws AuthenticationException
+     * @throws NetworkException
+     * @throws ApiException
+     */
+    public function post(
+        string $url,
+        array $query = [],
+        bool $rateLimited = true,
+        array $extraHeaders = [],
+    ): array {
+        return $this->request('POST', $url, $query, $rateLimited, $extraHeaders);
+    }
+
+    /**
+     * Build request options and execute with retry.
+     *
+     * @param array<string, string> $query
+     * @param array<string, string> $extraHeaders
+     * @return array<string, mixed>
+     */
+    private function request(
+        string $method,
+        string $url,
+        array $query,
+        bool $rateLimited,
+        array $extraHeaders,
+    ): array {
         if ($rateLimited) {
             $this->applyRateLimit();
         }
@@ -76,24 +117,25 @@ class HttpClient
             $options['query'] = $query;
         }
 
-        return $this->executeWithRetry($url, $options);
+        return $this->executeWithRetry($method, $url, $options);
     }
 
     /**
-     * Execute a GET request with exponential backoff retry on 429.
+     * Execute a request with exponential backoff retry on 429.
      *
+     * @param string $method HTTP method.
      * @param string $url
      * @param array<string, mixed> $options Guzzle request options.
      * @return array<string, mixed>
      */
-    private function executeWithRetry(string $url, array $options): array
+    private function executeWithRetry(string $method, string $url, array $options): array
     {
         $maxRetries = $this->config->maxRetries;
         $attempt = 0;
 
         while (true) {
             try {
-                $response = $this->client->get($url, $options);
+                $response = $this->client->request($method, $url, $options);
                 $this->lastRequestTime = microtime(true);
 
                 return $this->decodeResponse($response);

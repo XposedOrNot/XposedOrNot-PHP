@@ -11,14 +11,21 @@ class EmailBreachResponse
 {
     /**
      * @param string[] $breaches List of breach names the email was found in.
+     * @param string $email The email address that was checked.
+     * @param string $status Response status ('success' or 'error').
      */
     public function __construct(
         public readonly array $breaches,
+        public readonly string $email = '',
+        public readonly string $status = '',
     ) {
     }
 
     /**
      * Create from the raw API response array.
+     *
+     * The API returns breaches as a nested list; older responses may use
+     * a flat list. Both shapes are flattened into a list of breach names.
      *
      * @param array<string, mixed> $data
      */
@@ -27,7 +34,6 @@ class EmailBreachResponse
         $breaches = [];
 
         if (isset($data['breaches']) && is_array($data['breaches'])) {
-            // The free API returns {"breaches": [["breach1","breach2"]]}
             foreach ($data['breaches'] as $group) {
                 if (is_array($group)) {
                     $breaches = array_merge($breaches, $group);
@@ -37,6 +43,10 @@ class EmailBreachResponse
             }
         }
 
-        return new self(breaches: $breaches);
+        return new self(
+            breaches: $breaches,
+            email: (string) ($data['email'] ?? ''),
+            status: (string) ($data['status'] ?? ''),
+        );
     }
 }

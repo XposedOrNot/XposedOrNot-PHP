@@ -9,6 +9,7 @@ use XposedOrNot\Endpoints\EmailEndpoint;
 use XposedOrNot\Endpoints\PasswordEndpoint;
 use XposedOrNot\Models\BreachAnalyticsResponse;
 use XposedOrNot\Models\BreachInfo;
+use XposedOrNot\Models\DomainBreachesResponse;
 use XposedOrNot\Models\EmailBreachDetailedResponse;
 use XposedOrNot\Models\EmailBreachResponse;
 use XposedOrNot\Models\PasswordCheckResponse;
@@ -61,32 +62,50 @@ class XposedOrNot
      * Uses the Plus API with detailed results when an API key is set.
      *
      * @param string $email The email address to check.
+     * @param bool $includeDetails Request detailed breach information from the
+     *     free API. Ignored when an API key is set (the Plus API is always
+     *     queried with detailed results).
      * @return EmailBreachResponse|EmailBreachDetailedResponse
      */
-    public function checkEmail(string $email): EmailBreachResponse|EmailBreachDetailedResponse
+    public function checkEmail(string $email, bool $includeDetails = false): EmailBreachResponse|EmailBreachDetailedResponse
     {
-        return $this->emailEndpoint->checkEmail($email);
+        return $this->emailEndpoint->checkEmail($email, $includeDetails);
     }
 
     /**
-     * Get a list of known data breaches, optionally filtered by domain.
+     * Get a list of known data breaches, optionally filtered by domain or breach ID.
      *
      * @param string|null $domain Filter by domain name.
+     * @param string|null $breachId Fetch a specific breach by ID.
      * @return BreachInfo[]
      */
-    public function getBreaches(?string $domain = null): array
+    public function getBreaches(?string $domain = null, ?string $breachId = null): array
     {
-        return $this->breachesEndpoint->getBreaches($domain);
+        return $this->breachesEndpoint->getBreaches($domain, $breachId);
+    }
+
+    /**
+     * Get breach information for domains verified against the API key.
+     *
+     * Requires an API key with domains verified at the CXO dashboard,
+     * https://xposedornot.com/dashboard.
+     *
+     * @throws \XposedOrNot\Exceptions\AuthenticationException If no API key is configured or the key is invalid.
+     */
+    public function getDomainBreaches(): DomainBreachesResponse
+    {
+        return $this->breachesEndpoint->getDomainBreaches();
     }
 
     /**
      * Get detailed breach analytics for an email address.
      *
      * @param string $email The email address to analyse.
+     * @param string|null $token Optional token for accessing sensitive breach data.
      */
-    public function breachAnalytics(string $email): BreachAnalyticsResponse
+    public function breachAnalytics(string $email, ?string $token = null): BreachAnalyticsResponse
     {
-        return $this->emailEndpoint->breachAnalytics($email);
+        return $this->emailEndpoint->breachAnalytics($email, $token);
     }
 
     /**

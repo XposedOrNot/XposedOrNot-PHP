@@ -30,9 +30,12 @@ class EmailEndpoint
      * Uses the Plus API (detailed) when an API key is present.
      *
      * @param string $email The email address to check.
+     * @param bool $includeDetails Request detailed breach information from the
+     *     free API. Ignored when an API key is set (the Plus API is always
+     *     queried with detailed results).
      * @return EmailBreachResponse|EmailBreachDetailedResponse
      */
-    public function checkEmail(string $email): EmailBreachResponse|EmailBreachDetailedResponse
+    public function checkEmail(string $email, bool $includeDetails = false): EmailBreachResponse|EmailBreachDetailedResponse
     {
         $email = Helpers::validateEmail($email);
 
@@ -40,25 +43,31 @@ class EmailEndpoint
             return $this->checkEmailDetailed($email);
         }
 
-        return $this->checkEmailFree($email);
+        return $this->checkEmailFree($email, $includeDetails);
     }
 
     /**
      * Get breach analytics for an email address.
      *
      * @param string $email The email address to analyse.
+     * @param string|null $token Optional token for accessing sensitive breach data.
      */
-    public function breachAnalytics(string $email): BreachAnalyticsResponse
+    public function breachAnalytics(string $email, ?string $token = null): BreachAnalyticsResponse
     {
         $email = Helpers::validateEmail($email);
 
         $url = rtrim($this->config->baseUrl, '/') . '/v1/breach-analytics';
 
+        $query = ['email' => $email];
+        if ($token !== null && $token !== '') {
+            $query['token'] = $token;
+        }
+
         $rateLimited = !$this->config->hasApiKey();
 
         $data = $this->httpClient->get(
             url: $url,
-            query: ['email' => $email],
+            query: $query,
             rateLimited: $rateLimited,
         );
 
@@ -68,13 +77,14 @@ class EmailEndpoint
     /**
      * Free API email check.
      */
-    private function checkEmailFree(string $email): EmailBreachResponse
+    private function checkEmailFree(string $email, bool $includeDetails = false): EmailBreachResponse
     {
         $url = rtrim($this->config->baseUrl, '/') . '/v1/check-email/' . urlencode($email);
 
         try {
             $data = $this->httpClient->get(
                 url: $url,
+                query: $includeDetails ? ['include_details' => 'true'] : [],
                 rateLimited: true,
             );
 

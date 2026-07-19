@@ -30,9 +30,10 @@
 - [Requirements](#requirements)
 - [Quick Start](#quick-start)
 - [API Reference](#api-reference)
-  - [checkEmail](#checkemailemail)
-  - [getBreaches](#getbreachesdomain)
-  - [breachAnalytics](#breachanalyticsemail)
+  - [checkEmail](#checkemailemail-includedetails)
+  - [getBreaches](#getbreachesdomain-breachid)
+  - [getDomainBreaches](#getdomainbreaches)
+  - [breachAnalytics](#breachanalyticsemail-token)
   - [checkPassword](#checkpasswordpassword)
 - [Error Handling](#error-handling)
 - [Rate Limits](#rate-limits)
@@ -102,14 +103,19 @@ $client = new XposedOrNot($config);
 
 ### Methods
 
-#### `checkEmail($email)`
+#### `checkEmail($email, $includeDetails)`
 
-Check if an email address has been exposed in data breaches. Uses the free API when no API key is configured; uses the Plus API with detailed results when an API key is set.
+Check if an email address has been exposed in data breaches.
+
+- **Without API key**: Uses the free API and returns an `EmailBreachResponse` with breach names, the checked `email`, and `status`. Pass `includeDetails: true` to request detailed breach information.
+- **With API key**: Uses the Plus API (`plus-api.xposedornot.com`) and returns an `EmailBreachDetailedResponse` with full breach details (`includeDetails` is ignored - the Plus API is always queried with detailed results).
 
 ```php
 // Free API - returns breach names
 $result = $client->checkEmail('user@example.com');
 print_r($result->breaches);
+
+$result = $client->checkEmail('user@example.com', includeDetails: true);
 ```
 
 ```php
@@ -124,9 +130,9 @@ foreach ($result->breaches as $breach) {
 }
 ```
 
-#### `getBreaches($domain)`
+#### `getBreaches($domain, $breachId)`
 
-Get a list of all known data breaches, optionally filtered by domain.
+Get a list of all known data breaches, optionally filtered by domain or breach ID.
 
 ```php
 // Get all breaches
@@ -134,19 +140,42 @@ $breaches = $client->getBreaches();
 
 // Filter by domain
 $breaches = $client->getBreaches('adobe.com');
+
+$breaches = $client->getBreaches(breachId: 'Adobe');
 ```
 
 **Returns:** Array of `BreachInfo` objects with properties such as `breachID`, `domain`, `exposedData`, `exposedRecords`, `breachedDate`, and more.
 
-#### `breachAnalytics($email)`
+#### `getDomainBreaches()`
 
-Get detailed breach analytics for an email address, including risk scores and metrics.
+Get breach information for domains verified against your API key (requires an API key with domains verified at the [CXO dashboard](https://xposedornot.com/dashboard)).
+
+```php
+$config = new Configuration(apiKey: 'your-api-key');
+$client = new XposedOrNot($config);
+
+$report = $client->getDomainBreaches();
+print_r($report->domainSummary);
+print_r($report->yearlyMetrics);
+print_r($report->top10Breaches);
+
+foreach ($report->breachesDetails as $record) {
+    echo "{$record->email} - {$record->domain} - {$record->breach}\n";
+}
+```
+
+**Returns:** `DomainBreachesResponse` with `status`, `breachesDetails`, `yearlyMetrics`, `domainSummary`, `breachSummary`, `top10Breaches`, and `detailedBreachInfo`.
+
+#### `breachAnalytics($email, $token)`
+
+Get detailed breach analytics for an email address, including risk scores and metrics. Pass `token` to access sensitive breach data.
 
 ```php
 $analytics = $client->breachAnalytics('user@example.com');
 
-echo "Exposed breaches: " . count($analytics->exposedBreaches) . "\n";
-echo "Breach metrics:\n";
+echo "Breaches found: {$analytics->breachesCount}\n";
+print_r($analytics->breachNames);
+print_r($analytics->exposedBreaches);
 print_r($analytics->breachMetrics);
 ```
 
